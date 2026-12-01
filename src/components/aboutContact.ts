@@ -69,7 +69,7 @@ export function renderAboutContact(): HTMLElement {
         </p>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 2.5rem; align-items: start;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 2.5rem; align-items: start;">
         <!-- Bio Card -->
         <div class="glass-card" style="padding: 2.25rem;">
           <div style="display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; flex-wrap: wrap;">

@@ -54,7 +54,8 @@ export class ParticleSandbox {
     this.app = new Application();
 
     const rect = this.containerElement.getBoundingClientRect();
-    this.width = Math.max(rect.width || 640, 600);
+    // Use the real container width (no 600px minimum) so it fits phone screens
+    this.width = Math.max(Math.floor(rect.width) || 640, 240);
     this.height = 400;
 
     await this.app.init({
