@@ -33,7 +33,7 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
     <div class="modal-backdrop" id="game-modal-backdrop">
       <div class="modal-container" id="game-modal-container">
         <button class="modal-close-btn" id="modal-close-btn">&times;</button>
-        <div id="modal-content-slot" style="padding: 2.25rem;"></div>
+        <div id="modal-content-slot" class="modal-body"></div>
       </div>
     </div>
   `;
@@ -63,7 +63,7 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
 
       card.innerHTML = `
         <div class="game-banner" style="background: ${game.bannerGradient};">
-          <div style="position: absolute; top: 0.75rem; left: 0.75rem; display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; z-index: 2;">
+          <div class="game-badges">
             <span class="game-category-tag">${game.category}</span>
             ${
               game.isLatest
@@ -146,8 +146,8 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
     const iconEmoji = getGameEmoji(game.id);
 
     modalContent.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
-        <div style="width: 3.8rem; height: 3.8rem; background: ${game.bannerGradient}; border-radius: 0.75rem; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+      <div class="modal-head" style="display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+        <div style="width: 3.8rem; height: 3.8rem; flex-shrink: 0; background: ${game.bannerGradient}; border-radius: 0.75rem; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
           ${iconEmoji}
         </div>
         <div>
@@ -161,7 +161,7 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
                 : ''
             }
           </div>
-          <h2 style="font-size: 1.85rem; font-weight: 800; line-height: 1.2;">${game.title}</h2>
+          <h2 style="font-size: clamp(1.4rem, 5.5vw, 1.85rem); font-weight: 800; line-height: 1.2;">${game.title}</h2>
           <span style="font-size: 0.9rem; color: var(--text-muted);">${game.role} &mdash; ${game.company}</span>
         </div>
       </div>
@@ -175,7 +175,7 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
         <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--accent-cyan); letter-spacing: 0.08em; margin-bottom: 1rem; font-weight: 700;">
           Target Performance & Player Scale
         </h4>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 1rem;">
           <div>
             <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Framerate</div>
             <div style="font-size: 1.15rem; font-weight: 800; color: #34d399;" class="mono">${game.metrics.fps}</div>
@@ -196,7 +196,7 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
       </div>
 
       <!-- Features & Mechanics -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
         <div>
           <h4 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin-bottom: 0.75rem;">Gameplay & VFX Highlights</h4>
           <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.875rem; color: var(--text-muted);">
@@ -246,11 +246,14 @@ export function renderShippedGames(onOpenDemo?: (demoType: string) => void): HTM
       });
     }
 
+    modalContent.parentElement?.scrollTo(0, 0);
     modalBackdrop.classList.add('open');
+    document.body.classList.add('modal-open');
   }
 
   function closeModal() {
     modalBackdrop.classList.remove('open');
+    document.body.classList.remove('modal-open');
   }
 
   modalCloseBtn.addEventListener('click', closeModal);
