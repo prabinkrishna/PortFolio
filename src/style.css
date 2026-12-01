@@ -1085,3 +1085,17 @@ body.modal-open {
     padding: 1.25rem 1rem;
   }
 }
+
+/* Demo stage: the canvas sets its own height (it scales down on phones), so don't force 400px */
+@media (max-width: 700px) {
+  .demo-stage-container {
+    min-height: 0;
+  }
+  .demo-tab-btn {
+    padding: 0.9rem 0.5rem;
+    font-size: 0.85rem;
+    flex-direction: column;
+    gap: 0.3rem;
+    text-align: center;
+  }
+}

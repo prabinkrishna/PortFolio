@@ -59,6 +59,15 @@ export class SlotDemo {
   private readonly SYMBOL_WIDTH = 110;
   private readonly SYMBOL_HEIGHT = 100;
 
+  // Everything is laid out in a fixed design space and scaled to fit the container,
+  // so the machine never overflows narrow (phone) screens.
+  private readonly DESIGN_WIDTH = 620;
+  private readonly DESIGN_HEIGHT = 400;
+  private root = new Container();
+  private resizeObserver: ResizeObserver | null = null;
+  private winLines: { row: number; symbol: SymbolDef; count: number }[] = [];
+  private winTime = 0;
+
   private reelsContainer = new Container();
   private paylinesGraphics = new Graphics();
   private particleGraphics = new Graphics();
@@ -81,9 +90,9 @@ export class SlotDemo {
   public async init(): Promise<void> {
     this.app = new Application();
 
-    const rect = this.containerElement.getBoundingClientRect();
-    const width = Math.max(rect.width || 680, 600);
-    const height = 400;
+    const scale = this.getFitScale();
+    const width = Math.round(this.DESIGN_WIDTH * scale);
+    const height = Math.round(this.DESIGN_HEIGHT * scale);
 
     await this.app.init({
       width,
@@ -99,15 +108,23 @@ export class SlotDemo {
       return;
     }
 
+    this.app.canvas.style.display = 'block';
+    this.app.canvas.style.maxWidth = '100%';
     this.containerElement.appendChild(this.app.canvas);
 
+    this.app.stage.addChild(this.root);
+    this.root.scale.set(scale);
+
     // Frame styling
-    this.setupReelFrame(width, height);
+    this.setupReelFrame(this.DESIGN_WIDTH, this.DESIGN_HEIGHT);
     this.setupReels();
 
-    this.app.stage.addChild(this.reelsContainer);
-    this.app.stage.addChild(this.paylinesGraphics);
-    this.app.stage.addChild(this.particleGraphics);
+    this.root.addChild(this.reelsContainer);
+    this.root.addChild(this.paylinesGraphics);
+    this.root.addChild(this.particleGraphics);
+
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(this.containerElement);
 
     // Main ticker loop
     this.app.ticker.add((ticker) => {
@@ -116,6 +133,21 @@ export class SlotDemo {
     });
 
     this.notifyState();
+  }
+
+  private getFitScale(): number {
+    const available = this.containerElement.clientWidth || this.DESIGN_WIDTH;
+    return Math.min(1, available / this.DESIGN_WIDTH);
+  }
+
+  private handleResize() {
+    if (!this.app || this.isDestroyed) return;
+    const scale = this.getFitScale();
+    this.app.renderer.resize(
+      Math.round(this.DESIGN_WIDTH * scale),
+      Math.round(this.DESIGN_HEIGHT * scale),
+    );
+    this.root.scale.set(scale);
   }
 
   private setupReelFrame(totalW: number, totalH: number) {
@@ -144,7 +176,7 @@ export class SlotDemo {
         .stroke({ width: 1, color: 0xffffff, alpha: 0.08 });
     }
 
-    this.app.stage.addChild(bg);
+    this.root.addChild(bg);
 
     this.reelsContainer.x = startX + 20;
     this.reelsContainer.y = startY + 15;
@@ -153,7 +185,7 @@ export class SlotDemo {
     const mask = new Graphics();
     mask.roundRect(startX + 18, startY + 12, this.REEL_COUNT * this.SYMBOL_WIDTH + 4, this.ROW_COUNT * this.SYMBOL_HEIGHT + 6, 8)
       .fill({ color: 0xffffff });
-    this.app.stage.addChild(mask);
+    this.root.addChild(mask);
     this.reelsContainer.mask = mask;
   }
 
@@ -242,6 +274,7 @@ export class SlotDemo {
     this.lastWin = 0;
     this.isSpinning = true;
     this.paylinesGraphics.clear();
+    this.winLines = [];
     this.notifyState();
 
     soundManager.playSpin();
@@ -289,12 +322,17 @@ export class SlotDemo {
     const winningLines: { row: number; symbol: SymbolDef; count: number }[] = [];
 
     for (let row = 0; row < this.ROW_COUNT; row++) {
-      const firstSym = this.reels[0].symbols[row].def;
-      let matchCount = 1;
+      // Wilds substitute for any symbol. The line pays as the first non-wild symbol
+      // (previously a leading wild matched every symbol in the row).
+      let baseSym: SymbolDef = this.reels[0].symbols[row].def;
+      let matchCount = 0;
 
-      for (let col = 1; col < this.REEL_COUNT; col++) {
+      for (let col = 0; col < this.REEL_COUNT; col++) {
         const currentSym = this.reels[col].symbols[row].def;
-        if (currentSym.id === firstSym.id || currentSym.id === 'wild' || firstSym.id === 'wild') {
+        if (baseSym.id === 'wild' && currentSym.id !== 'wild') {
+          baseSym = currentSym;
+        }
+        if (currentSym.id === 'wild' || currentSym.id === baseSym.id) {
           matchCount++;
         } else {
           break;
@@ -302,9 +340,9 @@ export class SlotDemo {
       }
 
       if (matchCount >= 3) {
-        const lineWin = firstSym.payout * matchCount * (this.bet / 10);
+        const lineWin = baseSym.payout * matchCount * (this.bet / 10);
         totalWin += lineWin;
-        winningLines.push({ row, symbol: firstSym, count: matchCount });
+        winningLines.push({ row, symbol: baseSym, count: matchCount });
       }
     }
 
@@ -312,38 +350,54 @@ export class SlotDemo {
       this.lastWin = Math.round(totalWin);
       this.balance += this.lastWin;
       soundManager.playWin();
+      this.winLines = winningLines;
+      this.winTime = 0;
       this.drawWinningPaylines(winningLines);
       this.spawnWinCoins();
     }
   }
 
-  private drawWinningPaylines(lines: { row: number; symbol: SymbolDef; count: number }[]) {
-    this.paylinesGraphics.clear();
+  private drawWinningPaylines(lines: { row: number; symbol: SymbolDef; count: number }[], pulse = 1) {
+    const g = this.paylinesGraphics;
+    g.clear();
     const startX = this.reelsContainer.x;
     const startY = this.reelsContainer.y;
+    const W = this.SYMBOL_WIDTH;
+    const H = this.SYMBOL_HEIGHT;
+    const inset = 6; // matches the symbol tile inset
 
     lines.forEach((line) => {
-      const y = startY + line.row * this.SYMBOL_HEIGHT + this.SYMBOL_HEIGHT / 2;
-      const x1 = startX + 10;
-      const x2 = startX + line.count * this.SYMBOL_WIDTH - 10;
+      const rowY = startY + line.row * H;
+      const cy = rowY + H / 2;
+      const color = line.symbol.color;
 
-      // Glowing payline stroke
-      this.paylinesGraphics
-        .moveTo(x1, y)
-        .lineTo(x2, y)
-        .stroke({ width: 8, color: line.symbol.color, alpha: 0.3 });
+      // Outline each winning tile instead of striking a line through the symbols
+      for (let col = 0; col < line.count; col++) {
+        const x = startX + col * W + inset;
+        g.roundRect(x, rowY + inset, W - inset * 2, H - inset * 2, 10)
+          .fill({ color, alpha: 0.12 * pulse })
+          .stroke({ width: 3, color, alpha: 0.55 + 0.45 * pulse });
+      }
 
-      this.paylinesGraphics
-        .moveTo(x1, y)
-        .lineTo(x2, y)
-        .stroke({ width: 3, color: 0xffffff, alpha: 0.9 });
+      // Connect tiles through the gaps between them (never over the symbols)
+      for (let col = 0; col < line.count - 1; col++) {
+        const x1 = startX + (col + 1) * W - inset;
+        const x2 = startX + (col + 1) * W + inset;
+        g.moveTo(x1, cy).lineTo(x2, cy).stroke({ width: 4, color: 0xffffff, alpha: 0.9 });
+      }
+
+      // Payline markers on the cabinet edges
+      g.circle(startX - 10, cy, 5).fill({ color, alpha: 0.9 }).stroke({ width: 2, color: 0xffffff, alpha: 0.9 });
+      g.circle(startX + this.REEL_COUNT * W + 10, cy, 5)
+        .fill({ color, alpha: 0.9 })
+        .stroke({ width: 2, color: 0xffffff, alpha: 0.9 });
     });
   }
 
   private spawnWinCoins() {
     if (!this.app) return;
-    const cx = this.app.screen.width / 2;
-    const cy = this.app.screen.height / 2;
+    const cx = this.DESIGN_WIDTH / 2;
+    const cy = this.DESIGN_HEIGHT / 2;
 
     for (let i = 0; i < 40; i++) {
       const angle = Math.random() * Math.PI * 2;
@@ -391,6 +445,12 @@ export class SlotDemo {
       if (reel.stopDelay <= 0) {
         this.stopReel(i);
       }
+    }
+
+    // Pulse the winning tiles while the result is on screen
+    if (this.winLines.length && !this.isSpinning) {
+      this.winTime += delta;
+      this.drawWinningPaylines(this.winLines, 0.6 + 0.4 * Math.sin(this.winTime * 0.12));
     }
 
     // Win particles
@@ -447,6 +507,8 @@ export class SlotDemo {
 
   public destroy() {
     this.isDestroyed = true;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     if (this.app) {
       this.app.destroy(true, { children: true });
       this.app = null;
