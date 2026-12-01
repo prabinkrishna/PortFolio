@@ -538,7 +538,7 @@ export class ArchitectureGraphVisualizer {
     this.container.innerHTML = `
       <div style="background: #090c15; border: 1px solid var(--border-subtle); border-radius: 1.25rem; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6);">
         <!-- Header Controls -->
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 1.75rem; background: rgba(15, 20, 35, 0.7); border-bottom: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 1rem;">
+        <div class="graph-header">
           <div>
             <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--accent-cyan); letter-spacing: 0.08em;">
               Interactive Graph Engine
@@ -570,15 +570,17 @@ export class ArchitectureGraphVisualizer {
           </div>
         </div>
 
+        <div class="graph-hint">👆 Swipe to pan the graph &bull; tap a node to inspect it &bull; drag a node to move it</div>
+
         <!-- Visual Canvas & Inspector Layout -->
-        <div style="display: grid; grid-template-columns: 1fr 340px; min-height: 480px; position: relative;">
+        <div class="graph-layout">
           <!-- SVG Graph Area -->
-          <div id="svg-graph-viewport" style="position: relative; overflow: auto; background: radial-gradient(circle at center, #0e1424 0%, #060810 100%); cursor: default; user-select: none;">
-            <svg id="architecture-svg" width="1120" height="520" style="display: block; touch-action: none;"></svg>
+          <div id="svg-graph-viewport" class="graph-viewport">
+            <svg id="architecture-svg" width="1120" height="520" viewBox="0 0 1120 520"></svg>
           </div>
 
           <!-- Node Inspector Drawer -->
-          <div id="node-inspector-panel" style="background: rgba(11, 15, 25, 0.95); border-left: 1px solid var(--border-subtle); padding: 1.5rem; display: flex; flex-direction: column; overflow-y: auto;">
+          <div id="node-inspector-panel" class="graph-inspector">
             <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-cyan); font-weight: 700; letter-spacing: 0.05em; margin-bottom: 0.5rem;">
               Subsystem Inspector
             </div>
@@ -768,6 +770,8 @@ export class ArchitectureGraphVisualizer {
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('transform', `translate(${node.x}, ${node.y})`);
       g.setAttribute('cursor', 'grab');
+      // Nodes capture touch for dragging; the rest of the SVG stays pannable by swipe.
+      g.style.touchAction = 'none';
 
       const isSelected = this.selectedNode?.id === node.id;
       const isActive = activeNodeId === node.id;
@@ -926,8 +930,21 @@ export class ArchitectureGraphVisualizer {
       this.selectedNode = node;
       this.updateInspector(node);
       this.drawGraph(node.id);
+      this.revealInspectorOnMobile();
     } else {
       this.drawGraph(this.selectedNode?.id ?? null);
+    }
+  }
+
+  // When the inspector is stacked below the graph (narrow screens), nudge it into view
+  // after a tap, keeping part of the graph visible above it.
+  private revealInspectorOnMobile() {
+    if (!window.matchMedia('(max-width: 900px)').matches) return;
+    const panel = this.container.querySelector('#node-inspector-panel') as HTMLElement | null;
+    if (!panel) return;
+    const top = panel.getBoundingClientRect().top;
+    if (top > window.innerHeight * 0.6) {
+      window.scrollBy({ top: top - window.innerHeight * 0.4, behavior: 'smooth' });
     }
   }
 

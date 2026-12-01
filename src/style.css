@@ -469,7 +469,9 @@ section.portfolio-section {
 }
 
 .game-banner {
-  height: 160px;
+  height: 190px;
+  /* leave room for the stacked category / "Suribet Live" badges so they don't cover the icon */
+  padding-top: 2.75rem;
   position: relative;
   display: flex;
   align-items: center;
@@ -945,12 +947,141 @@ footer.site-footer {
     max-width: 100%;
   }
   .games-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 440px) {
   .nav-cta-btn {
     display: none;
+  }
+}
+
+/* ---------- Game cards & modal ---------- */
+.game-badges {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  align-items: flex-start;
+  z-index: 2;
+}
+
+/* The tag was absolutely positioned on its own, which made it overlap the badge below it */
+.game-badges .game-category-tag {
+  position: static;
+}
+
+.modal-body {
+  padding: 2.25rem;
+}
+
+.modal-container {
+  max-height: 90vh;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .filter-btn {
+    padding: 0.45rem 0.9rem;
+    font-size: 0.8rem;
+  }
+  .modal-backdrop {
+    padding: 0.75rem;
+  }
+  .modal-body {
+    padding: 1.25rem;
+  }
+  .modal-head {
+    padding-right: 2.5rem;
+  }
+  .modal-close-btn {
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+}
+
+/* ---------- Architecture node graph ---------- */
+.graph-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.25rem 1.75rem;
+  background: rgba(15, 20, 35, 0.7);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.graph-hint {
+  display: none;
+  padding: 0.5rem 1rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: rgba(8, 11, 20, 0.9);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.graph-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 480px;
+  position: relative;
+}
+
+.graph-viewport {
+  position: relative;
+  min-width: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  background: radial-gradient(circle at center, #0e1424 0%, #060810 100%);
+  cursor: default;
+  user-select: none;
+}
+
+#architecture-svg {
+  display: block;
+  /* Swipe pans the scroll area; individual nodes opt out of this so they can be dragged */
+  touch-action: pan-x pan-y;
+}
+
+.graph-inspector {
+  background: rgba(11, 15, 25, 0.95);
+  border-left: 1px solid var(--border-subtle);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .graph-header {
+    padding: 1rem;
+  }
+  .graph-hint {
+    display: block;
+  }
+  .graph-layout {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  /* Slightly smaller than the 1120px design size; the viewBox scales the whole graph */
+  #architecture-svg {
+    width: 900px;
+    height: auto;
+  }
+  .graph-inspector {
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+    padding: 1.25rem 1rem;
   }
 }
